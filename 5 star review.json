@@ -1,0 +1,222 @@
+{
+  "name": "test screen",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "databaseId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        }
+      },
+      "name": "Notion Trigger",
+      "type": "n8n-nodes-base.notionTrigger",
+      "typeVersion": 1,
+      "position": [
+        -208,
+        112
+      ],
+      "id": "a1b4f632-dbdd-4b54-8876-1af6389800b7",
+      "credentials": {
+        "notionApi": {
+          "id": "fpAT4IFvqU5Jz8x6",
+          "name": "Notion account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "subject": "How was your experience?",
+        "text": "Hi {{$json[\"name\"]}}, please rate your experience from 1 to 5 by replying to this email.",
+        "options": {}
+      },
+      "name": "Send Feedback Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "bf36265f-8fe0-4832-af80-6f2b94c8bcd7"
+    },
+    {
+      "parameters": {
+        "from": "+1234567890",
+        "to": "={{$json[\"phone\"]}}",
+        "message": "Hi {{$json[\"name\"]}}, we'd love your feedback! Reply with a rating from 1-5.",
+        "options": {}
+      },
+      "name": "Send SMS",
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+        0,
+        208
+      ],
+      "id": "5e36ac0c-038a-4576-9a66-eb433769848a"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{$json[\"rating\"]}}",
+              "operation": "largerEqual",
+              "value2": 4
+            }
+          ]
+        }
+      },
+      "name": "IF Rating ≥ 4",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        208,
+        112
+      ],
+      "id": "cefac2e8-8525-4d20-aa7d-5f7b7ea2a41c"
+    },
+    {
+      "parameters": {
+        "subject": "We'd love your Google Review!",
+        "text": "Thanks for the great rating! Please leave us a review: [Google Review Link]",
+        "options": {}
+      },
+      "name": "Send Google Review Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 1,
+      "position": [
+        400,
+        0
+      ],
+      "id": "f9c094a2-b2bd-463c-bfdc-57166b74b862"
+    },
+    {
+      "parameters": {
+        "subject": "Sorry to hear that!",
+        "text": "We'd love to fix this. A team member will contact you shortly.",
+        "options": {}
+      },
+      "name": "Send Apology Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 1,
+      "position": [
+        400,
+        208
+      ],
+      "id": "cc8cf7fc-921b-4bd5-be24-a0d1204b46fd"
+    },
+    {
+      "parameters": {
+        "content": "🔧 **API Keys Required:**\n- Notion API token\n- SMTP credentials (username/password)\n- Twilio Account SID and Auth Token\n- Google Business review URL",
+        "height": 192,
+        "width": 368,
+        "color": 2
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -528,
+        320
+      ],
+      "typeVersion": 1,
+      "id": "77bfdd67-4314-4189-8ab7-df1c881939de",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "🛠️ 5-Star Review Automation Setup Guide\n\nThis workflow automates the customer feedback collection process and intelligently routes responses to maximize positive reviews\n\n✅ **Step 1: Configure Database and Credentials**\n- Set NOTION_DATABASE_ID in environment variables\n- Add your Notion API key to credentials\n- Configure SMTP settings for email sending\n- Set up Twilio credentials for SMS notifications\n\n✅ **Step 2: Setup Notion Database**\n- Create customer database with required fields: name, email, phone, rating\n- Set NOTION_DATABASE_ID environment variable to your database ID\n- Ensure your Notion integration has access to the database\n\n✅ **Step 3: Configure Communication Channels**\n- Set up SMTP server credentials for email sending\n- Add Twilio account SID and auth token for SMS\n- Set SENDER_PHONE and SENDER_EMAIL in environment variables\n- Update GOOGLE_REVIEW_LINK with your actual Google Business link\n\n✅ **Step 4: Customize Messaging and Thresholds**\n- Update email templates in \"Send Feedback Email\" node\n- Modify SMS messages in \"Send SMS\" node\n- Adjust rating threshold in \"IF Rating ≥ 4\" node (currently set to 4)\n- Customize follow-up messages for both positive and negative ratings\n\n🧪 **Final Step: Test Complete System**\nTrigger manually by adding a test customer to your Notion database to verify email, SMS, and routing work properly",
+        "height": 832,
+        "width": 400,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        720,
+        -304
+      ],
+      "typeVersion": 1,
+      "id": "fe748fe0-04ff-4796-a57d-fe825b735f21",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "📊 Notion Database Configuration\n\n**Required Database Fields:**\n- **name** (Title) - Customer's full name\n- **email** (Email) - Customer's email address  \n- **phone** (Phone) - Customer's phone number for SMS\n- **rating** (Number) - Customer rating from 1-5 (populated after feedback)\n\n**Database Setup Instructions:**\n1. Create new Notion database called \"Customer Feedback\"\n2. Add the four required properties listed above\n3. Share database with your n8n Notion integration\n4. Copy database ID from URL for environment variables\n\n**Workflow Trigger:**\nThe workflow monitors this database and triggers when:\n- New customer entries are added\n- Rating field is updated with customer response\n\n🔗 Integration Permissions:\nGrant \"Editor\" access to your Notion integration for this database",
+        "height": 624,
+        "width": 528
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -592,
+        -352
+      ],
+      "typeVersion": 1,
+      "id": "cd5e8de3-b0a6-407d-bba4-b46122c14296",
+      "name": "Sticky Note2"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Notion Trigger": {
+      "main": [
+        [
+          {
+            "node": "Send Feedback Email",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send SMS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Feedback Email": {
+      "main": [
+        [
+          {
+            "node": "IF Rating ≥ 4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Rating ≥ 4": {
+      "main": [
+        [
+          {
+            "node": "Send Google Review Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Apology Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "ba30e64c-3169-4e17-8c68-1e32f7ba7cc4",
+  "meta": {
+    "instanceId": "f31c8cf0f30c343fde4e229f596b53099ee0496367bfd39c53458e5afe95e91e"
+  },
+  "id": "ALfevu60IyAkY5jq",
+  "tags": []
+}

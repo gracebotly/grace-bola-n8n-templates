@@ -1,0 +1,507 @@
+{
+  "name": "test screen",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        -160
+      ],
+      "id": "bf026398-9f13-4890-91d2-1a148a2a6604",
+      "name": "Daily 8AM EST Trigger"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        48
+      ],
+      "id": "1ffa440d-beef-4d4d-a7e3-bcc5326adfa4",
+      "name": "Manual Execution"
+    },
+    {
+      "parameters": {
+        "url": "https://open.tiktokapis.com/v2/research/hashtag/query/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "keyword",
+              "value": "marketing sales funnel optimization"
+            },
+            {
+              "name": "region_code",
+              "value": "US"
+            },
+            {
+              "name": "sort_by",
+              "value": "popular"
+            },
+            {
+              "name": "period",
+              "value": "24"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {}
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        640,
+        -64
+      ],
+      "id": "74acc86b-7b97-4881-a560-ca574c69574c",
+      "name": "Scrape TikTok Trends"
+    },
+    {
+      "parameters": {
+        "url": "https://trends.google.com/trends/api/dailytrends",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "hl",
+              "value": "en-US"
+            },
+            {
+              "name": "tz",
+              "value": "-300"
+            },
+            {
+              "name": "geo",
+              "value": "US"
+            },
+            {
+              "name": "q",
+              "value": "sales funnel optimization"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        848,
+        -64
+      ],
+      "id": "bb6b4c43-c43c-493d-ba9a-ef23835277a3",
+      "name": "Fetch Google Trends"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse TikTok trends\nconst tiktokData = $input.all()[0].json;\nconst googleData = $input.all()[1].json;\n\n// Extract top hashtags and view counts\nconst tiktokTrends = tiktokData.data?.hashtags?.slice(0, 5).map(tag => ({\n  hashtag: tag.name,\n  views: tag.view_count,\n  formatted: `#${tag.name} (${(tag.view_count/1000000).toFixed(1)}M views)`\n})) || [];\n\n// Parse Google Trends (remove API response wrapper)\nlet googleTrends = [];\ntry {\n  const trendsJson = googleData.substring(5); // Remove )]}',\n  const parsed = JSON.parse(trendsJson);\n  googleTrends = parsed.default?.trendingSearchesDays?.[0]?.trendingSearches?.slice(0, 3).map(trend => ({\n    query: trend.query,\n    traffic: trend.formattedTraffic,\n    relatedQueries: trend.relatedQueries?.slice(0, 2).map(q => q.query)\n  })) || [];\n} catch (e) {\n  console.error('Google Trends parsing error:', e);\n}\n\n// Combine and format for prompt\nconst combinedTrends = {\n  tiktok: tiktokTrends,\n  google: googleTrends,\n  summary: `Top TikTok: ${tiktokTrends.map(t => t.formatted).join(', ')}\\nTop Google: ${googleTrends.map(t => t.query).join(', ')}`\n};\n\nreturn [{ json: combinedTrends }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        -64
+      ],
+      "id": "8c742dfd-6ac8-4029-865e-53ba0b4d5a86",
+      "name": "Merge & Format Trends"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "trend-prompt",
+              "name": "enhancedPrompt",
+              "value": "=You are a viral TikTok script writer specializing in sales funnel content. Create 5 unique, high-energy reel scripts based on these current trends:\n\n**TRENDING NOW:**\n{{$json.summary}}\n\n**REQUIREMENTS:**\n1. Each script must incorporate at least one trending hashtag naturally\n2. Follow this EXACT structure for each script:\n   - Title: \"[Catchy Title]\"\n   - 0-3s: Hook with direct callout + text overlay instruction\n   - 4-12s: Problem visualization with B-roll suggestion\n   - 13-25s: Value breakdown with specific stats/results\n   - 26-35s: Strong CTA with @mention\n\n3. Style: High-energy, educational, pattern interrupt hooks\n4. Include trending elements: {{$json.tiktok[0].formatted}}\n\n**EXAMPLE OUTPUT FORMAT:**\n🎬 Script 1: \"Why Your Funnel Isn't Converting (FIX THIS)\"\n\n0-3s: \n\"Your funnel isn't broken—your OFFER is!\"\n(Text: \"The $1M funnel secret\" + broken funnel graphic)\n\n4-12s:\n\"Everyone's copying the same boring templates...\"\n(B-roll: Generic funnel templates scrolling)\n\n13-25s:\n\"✅ Problem aggravation formula\n✅ Unexpected bonus stack\n✅ Scarcity without lies\nOur client's AOV jumped 47% in 2 weeks\"\n(Text: \"$97 → $143 AOV 📈\")\n\n26-35s:\n\"DM 'FORMULA' for the exact template! Follow @funnelgenius for daily optimization hacks\"\n(Text: \"{{$json.tiktok[0].formatted}}\")\n\nGenerate 5 complete scripts following this format.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1248,
+        -64
+      ],
+      "id": "25812537-c3db-4c88-ab17-e1f09501c07e",
+      "name": "Build Enhanced Prompt"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o",
+          "mode": "list"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "={{$json.enhancedPrompt}}"
+            }
+          ]
+        },
+        "options": {
+          "maxTokens": 2000,
+          "temperature": 0.8
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        1440,
+        -64
+      ],
+      "id": "f697ea1f-74f4-419f-91fb-9d69d606d9cf",
+      "name": "Generate Scripts with GPT-4o",
+      "credentials": {
+        "openAiApi": {
+          "id": "DmLw94uPIXdjuj2o",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const content = $json.message.content;\nconst trends = $node[\"merge-trends\"].json;\n\n// Split content into individual scripts\nconst scripts = content.split('🎬 Script').filter(s => s.trim());\n\n// Parse each script into structured format\nconst parsed = scripts.map((script, index) => {\n  const lines = script.split('\\n').filter(l => l.trim());\n  \n  // Extract components\n  const title = lines.find(l => l.includes(':'))?.split(':')[1]?.trim() || `Script ${index + 1}`;\n  const hook = lines.find(l => l.includes('0-3s:'))?.replace('0-3s:', '').trim() || '';\n  const problem = lines.find(l => l.includes('4-12s:'))?.replace('4-12s:', '').trim() || '';\n  const value = lines.find(l => l.includes('13-25s:'))?.replace('13-25s:', '').trim() || '';\n  const cta = lines.find(l => l.includes('26-35s:'))?.replace('26-35s:', '').trim() || '';\n  \n  return {\n    timestamp: new Date().toISOString(),\n    title: title,\n    hook: hook,\n    problemVisual: problem,\n    valueBreakdown: value,\n    cta: cta,\n    trendsUsed: trends.tiktok.map(t => t.hashtag).join(', '),\n    fullScript: script\n  };\n});\n\nreturn parsed.map(item => ({ json: item }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1648,
+        -64
+      ],
+      "id": "d83e40aa-c16d-4616-bc3c-314ddcb66eaa",
+      "name": "Format Scripts for Sheets"
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "create",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "title": "=AI-Generated Reel Scripts - {{$now.format('yyyy-MM-dd')}}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1840,
+        -64
+      ],
+      "id": "8ac4b023-f5e7-448b-ad02-affc9e06daf7",
+      "name": "Create Google Sheet"
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "={{$json.spreadsheetId}}",
+          "mode": "id"
+        },
+        "sheetName": "Scripts",
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "Timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "type": "string"
+            },
+            {
+              "id": "title",
+              "displayName": "Title",
+              "required": false,
+              "defaultMatch": false,
+              "type": "string"
+            },
+            {
+              "id": "hook",
+              "displayName": "Hook (0-3s)",
+              "required": false,
+              "defaultMatch": false,
+              "type": "string"
+            },
+            {
+              "id": "problemVisual",
+              "displayName": "Problem Visual (4-12s)",
+              "required": false,
+              "defaultMatch": false,
+              "type": "string"
+            },
+            {
+              "id": "valueBreakdown",
+              "displayName": "Value Breakdown (13-25s)",
+              "required": false,
+              "defaultMatch": false,
+              "type": "string"
+            },
+            {
+              "id": "cta",
+              "displayName": "CTA (26-35s)",
+              "required": false,
+              "defaultMatch": false,
+              "type": "string"
+            },
+            {
+              "id": "trendsUsed",
+              "displayName": "Trends Used",
+              "required": false,
+              "defaultMatch": false,
+              "type": "string"
+            }
+          ]
+        },
+        "options": {
+          "cellFormat": "USER_ENTERED",
+          "useAppend": true
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2048,
+        -64
+      ],
+      "id": "2807d75b-c9a9-4b81-90d8-2c4e633f0e72",
+      "name": "Populate Sheet Data"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{$node[\"create-sheet\"].json.spreadsheetId}}:batchUpdate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"requests\": [\n    {\n      \"repeatCell\": {\n        \"range\": {\n          \"sheetId\": 0,\n          \"startRowIndex\": 0,\n          \"endRowIndex\": 1\n        },\n        \"cell\": {\n          \"userEnteredFormat\": {\n            \"backgroundColor\": {\n              \"red\": 0.2,\n              \"green\": 0.2,\n              \"blue\": 0.8\n            },\n            \"textFormat\": {\n              \"foregroundColor\": {\n                \"red\": 1,\n                \"green\": 1,\n                \"blue\": 1\n              },\n              \"bold\": true\n            }\n          }\n        },\n        \"fields\": \"userEnteredFormat(backgroundColor,textFormat)\"\n      }\n    },\n    {\n      \"addBanding\": {\n        \"bandedRange\": {\n          \"bandedRangeId\": 1,\n          \"range\": {\n            \"sheetId\": 0,\n            \"startRowIndex\": 1\n          },\n          \"rowProperties\": {\n            \"headerColor\": {\n              \"red\": 0.2,\n              \"green\": 0.2,\n              \"blue\": 0.8\n            },\n            \"firstBandColor\": {\n              \"red\": 1,\n              \"green\": 1,\n              \"blue\": 1\n            },\n            \"secondBandColor\": {\n              \"red\": 0.95,\n              \"green\": 0.95,\n              \"blue\": 0.95\n            }\n          }\n        }\n      }\n    }\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2240,
+        -64
+      ],
+      "id": "d2b4149e-94ef-498b-8792-6a64852d39e3",
+      "name": "Apply Sheet Formatting"
+    },
+    {
+      "parameters": {
+        "content": "## 🛠️ TikTok Script Generator Setup\n\nThis workflow creates 5 TikTok scripts every day using trending topics and AI.\n\n✅ **Step 1: Get Your API Keys**\n- Sign up for OpenAI and get your API key\n- Apply for TikTok Research API (takes a few days)\n- Create a Google account and turn on Google Sheets API\n- Add all your API keys to n8n safely\n\n✅ **Step 2: Set Your Topic**\n- Change the keywords in \"Scrape TikTok Trends\" to your business type\n- Update \"Fetch Google Trends\" with the same keywords\n- Example: Change \"sales funnel\" to \"fitness tips\" or \"cooking\"\n\n✅ **Step 3: Make It Yours**\n- Edit the script template to sound like your brand\n- Change the @mention to your actual social media handle\n- Update any examples to match your business\n\n✅ **Step 4: Test Everything**\n- Click \"Manual Execution\" to test it works\n- Check that a Google Sheet gets created with your scripts\n- If it works, the daily schedule will run automatically at 8am\n\n📝 **What You Get:**\n5 ready-to-film TikTok scripts in a Google Sheet every morning with trending hashtags included",
+        "height": 640,
+        "width": 560,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -448,
+        -528
+      ],
+      "typeVersion": 1,
+      "id": "05d21abe-4f00-46c8-8c8a-4778d2f5deab",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "## 🔧 Required Services\n\n**OpenAI (GPT-4)**\n🔗 Get it: platform.openai.com\n💰 Cost: About $20/month for daily use\n\n**TikTok Research API**\n🔗 Apply: developers.tiktok.com\n💰 Cost: Free (but need approval and takes 3-7 days to get approved)\n\n**Google Sheets API**\n🔗 Setup: console.cloud.google.com\n💰 Cost: Free\n\n",
+        "height": 272,
+        "width": 368
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1056,
+        -544
+      ],
+      "typeVersion": 1,
+      "id": "10da7be1-4b62-4fef-8bff-0a53b502fefd",
+      "name": "Sticky Note1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Daily 8AM EST Trigger": {
+      "main": [
+        [
+          {
+            "node": "Scrape TikTok Trends",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Execution": {
+      "main": [
+        [
+          {
+            "node": "Scrape TikTok Trends",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scrape TikTok Trends": {
+      "main": [
+        [
+          {
+            "node": "Fetch Google Trends",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Google Trends": {
+      "main": [
+        [
+          {
+            "node": "Merge & Format Trends",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge & Format Trends": {
+      "main": [
+        [
+          {
+            "node": "Build Enhanced Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Enhanced Prompt": {
+      "main": [
+        [
+          {
+            "node": "Generate Scripts with GPT-4o",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Scripts with GPT-4o": {
+      "main": [
+        [
+          {
+            "node": "Format Scripts for Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Scripts for Sheets": {
+      "main": [
+        [
+          {
+            "node": "Create Google Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Google Sheet": {
+      "main": [
+        [
+          {
+            "node": "Populate Sheet Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Populate Sheet Data": {
+      "main": [
+        [
+          {
+            "node": "Apply Sheet Formatting",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "ba30e64c-3169-4e17-8c68-1e32f7ba7cc4",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "f31c8cf0f30c343fde4e229f596b53099ee0496367bfd39c53458e5afe95e91e"
+  },
+  "id": "ALfevu60IyAkY5jq",
+  "tags": [
+    {
+      "createdAt": "2025-07-18T13:51:03.784Z",
+      "updatedAt": "2025-07-18T13:51:03.784Z",
+      "id": "OUfWSLOS7qlimwbX",
+      "name": "lead-generation"
+    },
+    {
+      "createdAt": "2025-07-18T13:51:03.792Z",
+      "updatedAt": "2025-07-18T13:51:03.792Z",
+      "id": "RWZu4rbr4OBEcvV4",
+      "name": "automation"
+    },
+    {
+      "createdAt": "2025-07-18T13:51:03.792Z",
+      "updatedAt": "2025-07-18T13:51:03.792Z",
+      "id": "msAY1sLRpspCwadi",
+      "name": "twilio"
+    },
+    {
+      "createdAt": "2025-07-18T13:51:03.799Z",
+      "updatedAt": "2025-07-18T13:51:03.799Z",
+      "id": "DOpgxpcZrhzk6zur",
+      "name": "ai"
+    },
+    {
+      "createdAt": "2025-07-18T14:07:48.815Z",
+      "updatedAt": "2025-07-18T14:07:48.815Z",
+      "id": "HW2fZk3RyRSyJ6Al",
+      "name": "starter"
+    },
+    {
+      "createdAt": "2025-07-18T14:07:48.884Z",
+      "updatedAt": "2025-07-18T14:07:48.884Z",
+      "id": "MZtUTINd0UKeu9tN",
+      "name": "demo"
+    }
+  ]
+}

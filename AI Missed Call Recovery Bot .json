@@ -1,0 +1,324 @@
+{
+  "name": "test screen",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "missed-call-demo",
+        "options": {}
+      },
+      "id": "f6ccd6de-2194-4414-8f0b-a63c866501f7",
+      "name": "Missed Call Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -240,
+        -432
+      ],
+      "webhookId": "missed-call-demo"
+    },
+    {
+      "parameters": {
+        "from": "{{ $env.TWILIO_PHONE || '+1234567890' }}",
+        "to": "={{ $json.From || $json.phone }}",
+        "message": "Hi! Thanks for calling {{ $env.BUSINESS_NAME || 'our business' }}! 👋\n\nSorry we missed you! I'm an AI assistant here to help you immediately.\n\nHow can I help you today? Just reply to this message!\n\n📅 Schedule service\n🔧 Get a quote\n❓ Ask a question\n🚨 Emergency help",
+        "options": {}
+      },
+      "id": "81c8ee6a-f2c1-43e5-a7dc-8ce1b722984d",
+      "name": "Send Instant SMS",
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+        48,
+        -432
+      ],
+      "credentials": {
+        "twilioApi": {
+          "id": "FehsJsaqSHHsaAd7",
+          "name": "Twilio account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "value": "={{ $env.AIRTABLE_BASE || 'appXXXXXXXXXXXXXX' }}",
+          "mode": "id"
+        },
+        "table": {
+          "__rl": true,
+          "value": "Leads",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Phone": "={{ $json.From || $json.phone }}",
+            "Status": "New Lead",
+            "Source": "Missed Call",
+            "Created": "={{ $now.toISO() }}",
+            "Last Contact": "={{ $now.toISO() }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "fb7d8698-5233-4066-be34-920a56eef20b",
+      "name": "Track Lead",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        48,
+        -224
+      ],
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "PYbFr77wPDC1r6my",
+          "name": "Airtable Personal Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "sms-reply-demo",
+        "options": {}
+      },
+      "id": "71f12aca-268f-4419-955f-6682934ac6ae",
+      "name": "SMS Reply Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -240,
+        -32
+      ],
+      "webhookId": "sms-reply-demo"
+    },
+    {
+      "parameters": {
+        "resource": "chat",
+        "prompt": {
+          "messages": [
+            {
+              "role": "system",
+              "content": "You are a friendly AI assistant for a local service business. Keep responses under 160 characters for SMS. Be helpful and professional.\n\nServices offered:\n- Installation & Repair\n- Maintenance\n- Emergency Service\n- Free Quotes\n\nBusiness hours: Mon-Fri 8AM-6PM, Sat 9AM-3PM\nEmergency service: 24/7\nResponse time: 30 minutes for emergencies\n\nAlways:\n1. Be concise and friendly\n2. Identify if it's an emergency\n3. Offer to schedule appointments\n4. Provide quick answers"
+            },
+            {
+              "content": "={{ $json.Body }}"
+            }
+          ]
+        },
+        "options": {},
+        "requestOptions": {}
+      },
+      "id": "ab382865-9c7c-48c3-a354-593d0edcea50",
+      "name": "AI Process Message",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1.1,
+      "position": [
+        48,
+        -32
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "DmLw94uPIXdjuj2o",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "from": "={{ $env.TWILIO_PHONE || '+1234567890' }}",
+        "to": "={{ $('SMS Reply Trigger').item.json.From }}",
+        "message": "={{ $json.message.content }}",
+        "options": {}
+      },
+      "id": "34875802-3831-4546-ad04-7c9235a47295",
+      "name": "Send AI Reply",
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+        368,
+        -32
+      ],
+      "credentials": {
+        "twilioApi": {
+          "id": "FehsJsaqSHHsaAd7",
+          "name": "Twilio account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $('AI Process Message').item.json.message.content.toLowerCase() }}",
+              "operation": "contains",
+              "value2": "emergency"
+            },
+            {
+              "value1": "={{ $('SMS Reply Trigger').item.json.Body.toLowerCase() }}",
+              "operation": "contains",
+              "value2": "urgent"
+            },
+            {
+              "value1": "={{ $('SMS Reply Trigger').item.json.Body.toLowerCase() }}",
+              "operation": "contains",
+              "value2": "asap"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "54ce0845-f6b1-4be2-b79b-5daac6e2cf27",
+      "name": "Check Emergency",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        368,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "sendTo": "={{ $env.NOTIFICATION_EMAIL || 'owner@business.com' }}",
+        "subject": "🚨 EMERGENCY Lead Alert - Immediate Action Required",
+        "message": "<div style='font-family: Arial, sans-serif; padding: 20px; background-color: #fee; border: 2px solid #f00; border-radius: 10px;'>\n<h2 style='color: #d00;'>⚠️ Emergency Service Request</h2>\n<p><strong>Customer Phone:</strong> {{ $('SMS Reply Trigger').item.json.From }}</p>\n<p><strong>Message:</strong> {{ $('SMS Reply Trigger').item.json.Body }}</p>\n<p><strong>Time:</strong> {{ $now.format('MMM DD, YYYY h:mm A') }}</p>\n<hr>\n<p style='background-color: #ffd; padding: 10px; border-radius: 5px;'>\n<strong>AI Response:</strong> {{ $('AI Process Message').item.json.message.content }}\n</p>\n<p><a href='tel:{{ $('SMS Reply Trigger').item.json.From }}' style='background-color: #d00; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block;'>📞 Call Customer Now</a></p>\n</div>",
+        "options": {}
+      },
+      "id": "fa8d8a04-1fde-40e1-86a2-9d15e9ce0f1a",
+      "name": "Emergency Alert Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        656,
+        176
+      ],
+      "webhookId": "3791f9f5-2bce-454b-989c-2c8fcd8939e0"
+    },
+    {
+      "parameters": {
+        "content": "## 🚀 AI Missed Call Recovery Bot - Starter Edition\n\n### What This Workflow Does:\n1. **Instantly responds** to missed calls with SMS\n2. **AI-powered conversations** handle customer inquiries\n3. **Tracks every lead** in Airtable\n4. **Detects emergencies** and alerts you immediately\n\n### Setup Required:\n- Twilio account (SMS)\n- OpenAI API key (GPT-3.5)\n- Airtable base (lead tracking)\n- Gmail account (alerts)\n\n### Expected Results:\n- 70-80% response rate\n- 30-40% booking rate\n- Never miss another lead!\n\n### Need Help?\nGet your custom AI agent built!\n📧 gracebola@protonmail.com",
+        "height": 702,
+        "width": 300,
+        "color": 4
+      },
+      "id": "f24a0ff5-0a22-49b1-933c-77e547ca4242",
+      "name": "Workflow Info",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        640,
+        -576
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Missed Call Trigger": {
+      "main": [
+        [
+          {
+            "node": "Send Instant SMS",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Track Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SMS Reply Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Process Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Process Message": {
+      "main": [
+        [
+          {
+            "node": "Send AI Reply",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Check Emergency",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Emergency": {
+      "main": [
+        [
+          {
+            "node": "Emergency Alert Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "ba30e64c-3169-4e17-8c68-1e32f7ba7cc4",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "f31c8cf0f30c343fde4e229f596b53099ee0496367bfd39c53458e5afe95e91e"
+  },
+  "id": "ALfevu60IyAkY5jq",
+  "tags": [
+    {
+      "createdAt": "2025-07-18T13:51:03.784Z",
+      "updatedAt": "2025-07-18T13:51:03.784Z",
+      "id": "OUfWSLOS7qlimwbX",
+      "name": "lead-generation"
+    },
+    {
+      "createdAt": "2025-07-18T13:51:03.792Z",
+      "updatedAt": "2025-07-18T13:51:03.792Z",
+      "id": "RWZu4rbr4OBEcvV4",
+      "name": "automation"
+    },
+    {
+      "createdAt": "2025-07-18T13:51:03.792Z",
+      "updatedAt": "2025-07-18T13:51:03.792Z",
+      "id": "msAY1sLRpspCwadi",
+      "name": "twilio"
+    },
+    {
+      "createdAt": "2025-07-18T13:51:03.799Z",
+      "updatedAt": "2025-07-18T13:51:03.799Z",
+      "id": "DOpgxpcZrhzk6zur",
+      "name": "ai"
+    },
+    {
+      "createdAt": "2025-07-18T14:07:48.815Z",
+      "updatedAt": "2025-07-18T14:07:48.815Z",
+      "id": "HW2fZk3RyRSyJ6Al",
+      "name": "starter"
+    },
+    {
+      "createdAt": "2025-07-18T14:07:48.884Z",
+      "updatedAt": "2025-07-18T14:07:48.884Z",
+      "id": "MZtUTINd0UKeu9tN",
+      "name": "demo"
+    }
+  ]
+}
